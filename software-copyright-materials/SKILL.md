@@ -41,7 +41,7 @@ metadata:
 - 截图方式只允许用户选择：Playwright CLI 自动截图或用户自行截图。用户选择自动截图后，先检查固定验证版本的 `playwright-cli` 是否可用；如果用户说现在不截图、先跳过截图或截图失败，操作手册仍必须保留清晰可见的截图预留位置，正式 Word 中也要能看到。
 - 申请表信息中的硬件/系统环境必须让用户确认或填写，不能硬编码。
 - Word 生成统一使用 OfficeCLI 后端；Python 只负责业务分析、代码抽取、门禁和命令编排，不直接解包、重打包或写入 DOCX 包。OfficeCLI 完成正文写入后，必须通过 `/theme` + `raw-set` 把主题字体统一为宋体（SimSun）和 Times New Roman，并重新读取主题确认 Calibri、Calibri Light、等线等默认主题字体已消失。
-- OfficeCLI 固定验证版本为 `1.0.162`，运行时必须设置 `OFFICECLI_SKIP_UPDATE=1`，不得静默升级、静默安装或回退到 python-docx/Pandoc/.NET 工具包。
+- OfficeCLI 不限制固定版本，安装官方最新版即可；运行时必须设置 `OFFICECLI_SKIP_UPDATE=1`，不得静默升级、静默安装或回退到 python-docx/Pandoc/.NET 工具包。
 - OfficeCLI 的安装、批处理、分页与校验细节见 `references/officecli_backend.md`。
 
 ## 路径与按需参考
@@ -69,7 +69,7 @@ metadata:
 
 必须停住的门禁：
 
-- `environment`：OfficeCLI 缺失时必须由用户确认全局安装并在安装后重启 Codex；版本不匹配时，用户必须切换固定版本或明确承担使用未经验证版本的风险。
+- `environment`：OfficeCLI 缺失时必须由用户确认全局安装最新 OfficeCLI 并在安装后重启 Codex。
 - `project`：存在多个项目候选目录时，用户必须指定项目目录。
 - `business`：`草稿/业务理解.md` 生成后，用户必须确认行业、目标用户、核心功能和申请口径。
 - `application-fields`：`草稿/申请表信息.md` 生成后，用户必须补全并确认硬件、系统环境、著作权人、日期等字段。
@@ -97,15 +97,14 @@ metadata:
 
 - 当前会在“当前目录/软件著作权申请资料”下生成材料。
 - Markdown 草稿、TXT、OfficeCLI DOCX、OpenXML 校验和预览是否可用。
-- 当前 OfficeCLI 路径、版本，以及是否等于固定验证版本 `1.0.162`。
-- 如 OfficeCLI 缺失，询问用户是否使用官方命令全局安装；不得下载到项目目录或 skill 目录，也不得静默安装。
+- 当前 OfficeCLI 路径和版本是否可用。
+- 如 OfficeCLI 缺失，询问用户是否使用官方命令全局安装最新 OfficeCLI；不得下载到项目目录或 skill 目录，也不得静默安装。
 - 如官方全局安装已完成但当前进程尚未识别，必须要求用户重启 Codex，停止当前执行，重启后重新运行环境检查。
 
 用户选择：
 
-- 如果用户愿意安装，在 Windows PowerShell 中运行 `irm https://raw.githubusercontent.com/iOfficeAI/OfficeCLI/main/install.ps1 | iex`。安装完成后要求用户重启 Codex；不得在当前任务中假定 PATH 已刷新后继续执行。
+- 如果用户愿意安装，Windows PowerShell 运行 `irm https://raw.githubusercontent.com/iOfficeAI/OfficeCLI/main/install.ps1 | iex`，macOS / Linux 终端运行 `curl -fsSL https://raw.githubusercontent.com/iOfficeAI/OfficeCLI/main/install.sh | bash`。安装完成后要求用户重启 Codex；不得在当前任务中假定 PATH 已刷新后继续执行。
 - 重启后先运行 `officecli --version`，再重新运行环境检查。只使用 PATH 中的全局命令，不使用 `OFFICECLI_PATH`、`--officecli` 或项目内 `工具/officecli.exe`。
-- 如果用户坚持使用其他版本，必须先记录 `environment` 门禁，正式生成时显式传入 `--allow-untested-officecli`。
 - 没有可用 OfficeCLI 时只能继续生成/修改 Markdown 草稿和 TXT，不得生成伪成功的 DOCX。
 
 用户回复后记录门禁：
@@ -476,7 +475,7 @@ officecli view <生成的docx> screenshot --grid auto --render auto -o <预览.p
 以下场景必须询问并停止，等待用户输入后再继续：
 
 - 多个项目候选目录需要选择。
-- 启动环境检查发现 OfficeCLI 缺失时，询问用户是否全局安装；安装完成后要求重启 Codex 并停止，重启后再继续。版本不匹配时询问是否切换固定版本。
+- 启动环境检查发现 OfficeCLI 缺失时，询问用户是否全局安装最新 OfficeCLI；安装完成后要求重启 Codex 并停止，重启后再继续。
 - 业务理解草稿生成后，请用户确认软件用途、行业、目标用户、核心功能和申请口径。
 - 软件全称、著作权人、日期、硬件/系统环境等登记字段需要确认。
 - 代码文件候选清单生成后，需要用户确认或修改 `代码文件选择.json`。

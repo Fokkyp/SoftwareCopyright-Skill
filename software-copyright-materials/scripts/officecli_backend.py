@@ -15,10 +15,20 @@ from pathlib import Path
 from typing import Any
 
 
-TESTED_OFFICECLI_VERSION = "1.0.162"
-OFFICECLI_DOWNLOAD_URL = "https://github.com/iOfficeAI/OfficeCLI/releases/tag/v1.0.162"
-OFFICECLI_INSTALL_URL = "https://raw.githubusercontent.com/iOfficeAI/OfficeCLI/main/install.ps1"
-OFFICECLI_INSTALL_COMMAND = f"irm {OFFICECLI_INSTALL_URL} | iex"
+OFFICECLI_DOWNLOAD_URL = "https://github.com/iOfficeAI/OfficeCLI/releases/latest"
+OFFICECLI_WINDOWS_INSTALL_URL = "https://raw.githubusercontent.com/iOfficeAI/OfficeCLI/main/install.ps1"
+OFFICECLI_POSIX_INSTALL_URL = "https://raw.githubusercontent.com/iOfficeAI/OfficeCLI/main/install.sh"
+
+
+def officecli_install_command(windows: bool | None = None) -> str:
+    """Return the official global install command for the target platform."""
+    is_windows = (os.name == "nt") if windows is None else windows
+    if is_windows:
+        return f"irm {OFFICECLI_WINDOWS_INSTALL_URL} | iex"
+    return f"curl -fsSL {OFFICECLI_POSIX_INSTALL_URL} | bash"
+
+
+OFFICECLI_INSTALL_COMMAND = officecli_install_command()
 
 
 class OfficeCliError(RuntimeError):
@@ -116,21 +126,16 @@ def _parse_json_output(output: str) -> dict[str, Any]:
 
 
 class OfficeCli:
-    def __init__(self, require_tested_version: bool = True) -> None:
+    def __init__(self) -> None:
         resolved = resolve_officecli()
         if resolved is None:
             raise OfficeCliError(
-                "当前 Codex 进程无法调用全局 officecli。请按官方方式全局安装 OfficeCLI，"
+                "当前 Codex 进程无法调用全局 officecli。请按官方方式全局安装最新 OfficeCLI，"
                 "然后重启 Codex 再继续："
-                f"{OFFICECLI_INSTALL_COMMAND}"
+                f"{officecli_install_command()}"
             )
         self.executable = resolved
         self.version = self._read_version()
-        if require_tested_version and self.version != TESTED_OFFICECLI_VERSION:
-            raise OfficeCliError(
-                f"OfficeCLI 版本不匹配：检测到 {self.version}，当前 skill 只验证过 "
-                f"{TESTED_OFFICECLI_VERSION}。请安装固定版本，或显式使用 --allow-untested-officecli。"
-            )
 
     def _run(
         self,

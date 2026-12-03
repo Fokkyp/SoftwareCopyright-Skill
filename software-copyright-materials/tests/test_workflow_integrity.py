@@ -23,6 +23,7 @@ from confirm_stage import (
     parse_screenshot_method,
 )  # noqa: E402
 from generate_application_info import submitted_code_page_count, total_source_line_count  # noqa: E402
+from officecli_backend import OfficeCli, officecli_install_command  # noqa: E402
 
 
 class WorkflowIntegrityTests(unittest.TestCase):
@@ -52,6 +53,28 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn("重启 Codex", result["next_action"])
         self.assertNotIn("OFFICECLI_PATH", result["next_action"])
 
+    def test_officecli_accepts_any_installed_version(self) -> None:
+        executable = self.temp_dir / "officecli"
+        executable.write_text("", encoding="utf-8")
+        with (
+            patch("officecli_backend.resolve_officecli", return_value=executable),
+            patch("check_environment.resolve_officecli", return_value=executable),
+            patch.object(OfficeCli, "_read_version", return_value="2.1.0"),
+        ):
+            cli = OfficeCli()
+            result = check_environment()
+
+        self.assertEqual(cli.version, "2.1.0")
+        self.assertFalse(result["requires_user_input"])
+        self.assertEqual(result["final_docx_mode"], "officecli")
+        self.assertTrue(result["capabilities"]["docx_create"])
+        self.assertEqual(result["versions"]["officecli"], "2.1.0")
+        self.assertNotIn("officecli_required", result["versions"])
+
+    def test_officecli_install_command_matches_platform(self) -> None:
+        self.assertIn("install.ps1", officecli_install_command(windows=True))
+        self.assertIn("install.sh", officecli_install_command(windows=False))
+
     def test_playwright_cli_global_candidates_are_platform_standard(self) -> None:
         prefix = Path("global-prefix")
         windows = npm_global_candidates(prefix, windows=True)
@@ -62,8 +85,8 @@ class WorkflowIntegrityTests(unittest.TestCase):
 
     def test_playwright_cli_uses_global_prefix_without_restart(self) -> None:
         prefix = self.temp_dir / "global-prefix"
-        prefix.mkdir()
-        executable = prefix / "playwright-cli.cmd"
+        executable = npm_global_candidates(prefix)[0]
+        executable.parent.mkdir(parents=True, exist_ok=True)
         executable.write_text("@echo off", encoding="utf-8")
         with (
             patch.object(playwright_check.shutil, "which", return_value=None),

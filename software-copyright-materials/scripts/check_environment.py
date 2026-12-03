@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Check Python and pinned OfficeCLI capabilities before the workflow starts."""
+"""Check Python and OfficeCLI capabilities before the workflow starts."""
 
 from __future__ import annotations
 
 import argparse
+import os
 import platform
 import sys
 from pathlib import Path
@@ -12,10 +13,9 @@ from typing import Any
 from common import ensure_dir, write_json
 from officecli_backend import (
     OFFICECLI_DOWNLOAD_URL,
-    OFFICECLI_INSTALL_COMMAND,
-    TESTED_OFFICECLI_VERSION,
     OfficeCli,
     OfficeCliError,
+    officecli_install_command,
     pending_windows_officecli_install,
     resolve_officecli,
 )
@@ -28,13 +28,14 @@ def check_environment() -> dict[str, Any]:
     error = ""
     if resolved:
         try:
-            version = OfficeCli(require_tested_version=False).version
+            version = OfficeCli().version
         except OfficeCliError as exc:
             error = str(exc)
 
     officecli_available = resolved is not None and not error
-    tested_version = officecli_available and version == TESTED_OFFICECLI_VERSION
-    requires_user_input = not tested_version
+    requires_user_input = not officecli_available
+    install_command = officecli_install_command()
+    shell_name = "PowerShell" if os.name == "nt" else "终端"
     if pending_install:
         next_action = (
             "OfficeCLI 已安装到官方全局目录，但当前 Codex 进程尚未获取更新后的 PATH。"
@@ -42,16 +43,11 @@ def check_environment() -> dict[str, Any]:
         )
     elif not officecli_available:
         next_action = (
-            f"请在 PowerShell 中执行官方全局安装命令：{OFFICECLI_INSTALL_COMMAND}。"
+            f"请在{shell_name}中执行官方全局安装命令安装最新 OfficeCLI：{install_command}。"
             "安装完成后重启 Codex，回到此项目再重新运行环境检查。"
         )
     else:
-        next_action = (
-            f"当前 OfficeCLI 为 {version}，请切换到已验证版本 {TESTED_OFFICECLI_VERSION}；"
-            "如确认自行承担兼容性风险，可在正式生成时显式使用 --allow-untested-officecli。"
-        )
-    if tested_version:
-        next_action = "OfficeCLI 固定版本已就绪，可以进入项目分析。"
+        next_action = f"OfficeCLI {version} 已就绪，可以进入项目分析。"
 
     return {
         "output_directory": "当前目录/软件著作权申请资料",
@@ -59,32 +55,30 @@ def check_environment() -> dict[str, Any]:
             "markdown_drafts": True,
             "application_txt": True,
             "officecli": officecli_available,
-            "officecli_tested_version": tested_version,
-            "docx_create": tested_version,
-            "docx_openxml_validate": tested_version,
-            "docx_preview": tested_version,
+            "docx_create": officecli_available,
+            "docx_openxml_validate": officecli_available,
+            "docx_preview": officecli_available,
             "native_word_page_count_possible": platform.system() == "Windows",
         },
         "versions": {
             "python": platform.python_version(),
             "officecli": version,
-            "officecli_required": TESTED_OFFICECLI_VERSION,
         },
         "paths": {"officecli": str(resolved) if resolved else ""},
         "officecli_install_state": "restart_required" if pending_install else ("ready" if resolved else "not_installed"),
-        "final_docx_mode": "officecli" if tested_version else "unavailable",
+        "final_docx_mode": "officecli" if officecli_available else "unavailable",
         "recommendation": (
             f"OfficeCLI {version} 已就绪；生成时禁用自动更新并使用原子 batch 写入。"
-            if tested_version
-            else f"正式 DOCX 统一依赖 OfficeCLI v{TESTED_OFFICECLI_VERSION}，不再使用 python-docx、Pandoc 或内置 .NET 工具包兜底。"
+            if officecli_available
+            else "正式 DOCX 统一依赖全局安装的最新 OfficeCLI，不再使用 python-docx、Pandoc 或内置 .NET 工具包兜底。"
         ),
         "install_prompt": (
-            "无需安装，固定版本可用。"
-            if tested_version
+            "无需安装，OfficeCLI 可用。"
+            if officecli_available
             else (
                 "OfficeCLI 已全局安装；请重启 Codex 后继续。"
                 if pending_install
-                else f"是否全局安装 OfficeCLI？命令：`{OFFICECLI_INSTALL_COMMAND}`；已验证版本发布页：{OFFICECLI_DOWNLOAD_URL}"
+                else f"是否全局安装最新 OfficeCLI？命令：`{install_command}`；官方发布页：{OFFICECLI_DOWNLOAD_URL}"
             )
         ),
         "requires_user_input": requires_user_input,
@@ -102,7 +96,7 @@ def write_markdown(path: Path, data: dict[str, Any]) -> None:
         f"- 输出目录：`{data['output_directory']}`",
         f"- 最终 Word 模式：`{data['final_docx_mode']}`",
         f"- Python：`{data['versions']['python']}`",
-        f"- OfficeCLI：`{data['versions']['officecli']}`（要求 `{data['versions']['officecli_required']}`）",
+        f"- OfficeCLI：`{data['versions']['officecli']}`",
         f"- OfficeCLI 路径：`{data['paths']['officecli'] or '未找到'}`",
         f"- OfficeCLI 安装状态：`{data['officecli_install_state']}`",
         "",
@@ -126,7 +120,7 @@ def write_markdown(path: Path, data: dict[str, Any]) -> None:
     ]
     if data.get("requires_user_input"):
         lines.extend([
-            "OfficeCLI 缺失、需要重启 Codex 或版本不匹配时必须停止，不得静默安装或退回其他 DOCX 后端。",
+            "OfficeCLI 缺失或需要重启 Codex 时必须停止，不得静默安装或退回其他 DOCX 后端。",
             "",
             "```text",
             "STOP_FOR_USER",
