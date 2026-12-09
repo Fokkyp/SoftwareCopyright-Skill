@@ -68,6 +68,12 @@ software-copyright-materials/
 
 ## 下载并安装
 
+### 在线直接运行（免本地装环境）
+
+如果只是想快速给当前项目整理材料、暂不想在本地配置 Python 3.10+ 和 OfficeCLI，可以先通过[在线运行软著申请资料生成](https://socialistic.ai/zh/skill/softwarecopyright-skill-bf312d?utm_source=github&utm_medium=readme&utm_campaign=20261208-gov-doc-application-prep&utm_content=hyperlink)体验完整流程，生成操作手册、前后 30 页代码 DOCX 与 `申请表信息.txt`。需注意非 Windows 环境仅估算代码页数，导出 PDF、合并文件及 Word/WPS 实测分页仍需自行复核。
+
+### 本地安装 Skill
+
 先获取本仓库。会用 Git 的用户执行：
 
 ```bash
